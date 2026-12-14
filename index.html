@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rune Caster VK4 · Karen</title>
+<style>
+:root{color-scheme:dark;--bg:#151311;--card:#25201a;--ink:#f5eedf;--gold:#ecc681;--muted:#cfc1aa}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#34281e,var(--bg) 45rem);color:var(--ink);font:1rem/1.6 system-ui,sans-serif}main{max-width:56rem;margin:auto;padding:clamp(1rem,4vw,3rem)}h1,h2,h3{font-family:Georgia,serif;line-height:1.2}h1{font-size:clamp(2.2rem,6vw,4rem);margin:.35rem 0}h3{margin:.4rem 0}p{margin:.5rem 0}.label,.glyph{color:var(--gold)}.label{text-transform:uppercase;letter-spacing:.16em;font-size:.8rem}.glyph{font-size:2.4rem;line-height:1.2}form,.card{background:var(--card);border:1px solid #716048;border-radius:.75rem;padding:1rem}form{margin:1.5rem 0}label{display:block;margin:.5rem 0}textarea,select,button{font:inherit;border-radius:.4rem;padding:.55rem .7rem}textarea,select{background:var(--bg);border:1px solid #9f8969;color:var(--ink);width:100%}textarea{resize:vertical}button{margin:.8rem .4rem 0 0;border:1px solid var(--gold);background:var(--gold);color:#211709;cursor:pointer}button[type=reset]{background:transparent;color:var(--gold)}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.65rem}li{margin:.6rem 0}.question,footer{color:var(--muted)}footer{border-top:1px solid #716048;margin-top:2rem;padding-top:1rem}:focus-visible{outline:3px solid #ffda8d;outline-offset:3px}
+</style>
+<main>
+<header><p class="label">A reflection tool shaped by Rob Z</p><h1>Rune Caster VK4</h1><p>Cast three runes, then use Karen’s decision loop to turn a question into one practical next step.</p></header>
+<form id="cast">
+<label for="question">What are you working through?</label><textarea id="question" name="question" rows="3" maxlength="240" placeholder="What small step would move my project forward?" required></textarea>
+<label for="lens">What matters most right now?</label><select id="lens" name="lens"><option value="stability">Stability</option><option value="security">Personal security</option><option value="creative">Creative momentum</option></select>
+<button type="submit">Cast three runes</button><button type="reset">Clear</button>
+</form>
+<section id="result" aria-live="polite" aria-atomic="true"></section>
+<footer>This prototype uses fixed rules and a small rune deck. It doesn’t predict outcomes or call an AI service. Your question stays in this page: no account, storage, or server requests.</footer>
+</main>
+<script id="engine">
+const RUNES = [
+  ['ᚠ','Fehu','Resources','What resource can you use without stretching your budget?'],
+  ['ᚢ','Uruz','Capacity','What pace can you sustain with the energy you actually have?'],
+  ['ᚦ','Thurisaz','Boundaries','What threshold would make you pause rather than push ahead?'],
+  ['ᚨ','Ansuz','Communication','What one question would clear up the biggest unknown?'],
+  ['ᚱ','Raidho','Direction','Which route gets you useful feedback sooner?'],
+  ['ᚲ','Kenaz','Clarity','What small experiment would make this less abstract?'],
+  ['ᚷ','Gebo','Exchange','What would a fair trade look like from both sides?'],
+  ['ᚹ','Wunjo','Momentum','What small win would make it easier to keep going?'],
+  ['ᛁ','Isa','Pause','What could you wait to decide without losing the opportunity?'],
+  ['ᛃ','Jera','Timing','What needs a full cycle before you judge the result?'],
+  ['ᛏ','Tiwaz','Principle','Which option fits your priorities even if it takes longer?'],
+  ['ᛒ','Berkano','Growth','What could you start small enough to learn from safely?'],
+  ['ᛗ','Mannaz','Perspective','Who could spot an assumption you’ve missed?'],
+  ['ᛚ','Laguz','Adaptation','What could you change if the first approach stalls?'],
+  ['ᛞ','Dagaz','Transition','What would make the next stage clearly different?']
+];
+const LENSES = {
+  stability: ['Stability','Estimate the time, cost, and energy you can afford before choosing.'],
+  security: ['Personal security','Start with a low-risk step. Keep sensitive details private unless sharing is necessary.'],
+  creative: ['Creative momentum','Make one small draft or test you can show, revise, or discard.']
+};
+const APPROVAL = 'Pause before spending, making commitments, publishing, sending external messages, or deleting important information.';
+function plan(question, lens, rng = Math.random) {
+  if (typeof question !== 'string' || !question.trim() || question.trim().length > 240) throw new Error('Enter a question from 1 to 240 characters.');
+  if (!Object.hasOwn(LENSES, lens)) throw new Error('Choose a focus.');
+  const pool = RUNES.slice();
+  const runes = ['Situation','Trade-off','Next step'].map(role => {
+    const index = Math.floor(rng() * pool.length);
+    const [glyph,name,theme,prompt] = pool.splice(index,1)[0];
+    return {role,glyph,name,theme,prompt};
+  });
+  return {
+    question: question.trim(), focus: LENSES[lens][0], runes,
+    stages: [
+      ['Orient', 'Name the decision and what you want to protect. Your chosen focus is ' + LENSES[lens][0].toLowerCase() + '.'],
+      ['Verify', 'Separate what you know from what you’re assuming. Choose one fact to check.'],
+      ['Weigh', runes[1].prompt],
+      ['Choose', LENSES[lens][1] + ' Then ask: ' + runes[2].prompt],
+      ['Review', 'Decide what result would make you continue or change course. ' + APPROVAL]
+    ]
+  };
+}
+</script>
+<script>
+const form=document.querySelector('#cast');
+const output=document.querySelector('#result');
+function add(parent,tag,text,cls) {
+  const n=document.createElement(tag);
+  n.textContent=text;
+  if (cls) n.className=cls;
+  parent.append(n);
+  return n;
+}
+form.addEventListener('submit',event=>{
+  event.preventDefault();
+  output.replaceChildren();
+  try {
+    const p=plan(form.question.value,form.lens.value,
+      () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296);
+    add(output,'h2','Your reflection');
+    add(output,'p',p.question,'question');
+    const cards=add(output,'div','','cards');
+    for (const r of p.runes) {
+      const card=add(cards,'article','','card');
+      add(card,'p',r.role,'label');
+      add(card,'p',r.glyph,'glyph').setAttribute('aria-hidden','true');
+      add(card,'h3',r.name+' · '+r.theme);
+      add(card,'p',r.prompt);
+    }
+    add(output,'h2','Karen’s decision loop');
+    const steps=add(output,'ol','');
+    for (const [stage,detail] of p.stages) {
+      const li=add(steps,'li','');
+      add(li,'strong',stage+': ');
+      li.append(document.createTextNode(detail));
+    }
+  } catch (err) { add(output,'p',err.message); }
+});
+form.addEventListener('reset',()=>output.replaceChildren());
+</script>
+</html>
